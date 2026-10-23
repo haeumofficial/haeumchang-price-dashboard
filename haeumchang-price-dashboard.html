@@ -251,6 +251,49 @@ body {
 .ad-fields .ad-input { font-size: 11px; padding: 6px 8px; }
 .ad-fields .ad-input::placeholder { color: var(--text-tertiary); font-weight: 700; }
 
+/* ─── 사이드바: 채널/상품별 광고비 버튼 ─── */
+.ad-open-btn {
+  width: 100%;
+  display: flex; align-items: center; gap: 9px;
+  padding: 12px 13px;
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  font-family: inherit; text-align: left;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+.ad-open-btn:hover { border-color: var(--border-strong); background: var(--bg-card); }
+.ad-open-btn .ico svg { width: 15px; height: 15px; flex-shrink: 0; }
+.ad-open-text { display: flex; flex-direction: column; gap: 3px; min-width: 0;
+  font-size: 11px; font-weight: 900; letter-spacing: -0.2px; }
+.ad-open-sub { font-size: 9px; font-weight: 800; letter-spacing: 0.04em; color: var(--text-tertiary); }
+
+/* ─── 광고비 모달 ─── */
+.adm-group { border: 1px solid var(--border); margin-bottom: 10px; padding: 12px 14px; }
+.adm-group.is-default { border-color: var(--border-strong); background: var(--bg-card); }
+.adm-group-head { display: flex; align-items: baseline; gap: 9px; margin-bottom: 9px; }
+.adm-group-name { font-size: 12px; font-weight: 900; letter-spacing: -0.2px; }
+.adm-group-note { font-size: 9px; font-weight: 800; letter-spacing: 0.06em; color: var(--text-tertiary); }
+.adm-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 1fr 78px;
+  gap: 7px; align-items: center;
+  padding: 4px 0;
+}
+.adm-ch { font-size: 11px; font-weight: 900; color: var(--text-secondary); letter-spacing: -0.2px; }
+.adm-ch-full { display: block; font-size: 8.5px; font-weight: 800; color: var(--text-tertiary); letter-spacing: 0.02em; }
+.adm-row .ad-input { font-size: 11px; padding: 6px 8px; }
+.adm-row .ad-input::placeholder { color: var(--text-tertiary); font-weight: 700; }
+.adm-unit { font-size: 11px; font-weight: 900; color: var(--red); text-align: right; letter-spacing: -0.3px; }
+.adm-unit.zero { color: var(--text-tertiary); }
+.adm-unit.inherit { opacity: 0.45; }           /* 기본값에서 상속된 값 */
+@media (max-width: 700px) {
+  .adm-row { grid-template-columns: 70px 1fr 1fr 64px; gap: 5px; }
+  .adm-ch-full { display: none; }
+}
+
 /* ─── Main ─── */
 .main {
   margin-left: var(--sidebar-w);
@@ -914,15 +957,15 @@ td.gauge-cell { padding: 7px 12px; text-align: left; }
     <div class="product-list" id="productList"></div>
   </div>
 
-  <!-- 변동 지표 패널 (채널별 광고비) -->
+  <!-- 변동 지표 (채널/상품별 광고비 → 모달) -->
   <div class="sidebar-bottom">
-    <div class="ad-panel">
-      <div class="panel-title">
-        <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
-        채널별 광고비
-      </div>
-      <div id="adPanelBody"></div>
-    </div>
+    <button class="ad-open-btn" onclick="openAdModal()">
+      <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg></span>
+      <span class="ad-open-text">
+        채널/상품별 광고비
+        <span class="ad-open-sub" id="adOpenSub">—</span>
+      </span>
+    </button>
   </div>
 </aside>
 
@@ -963,7 +1006,7 @@ td.gauge-cell { padding: 7px 12px; text-align: left; }
         </div>
       </div>
       <div class="info-note">
-        막대그래프 = 공급가(부가세 제외) 대비 <b>원가(검정)</b> · <b>경비(회색)</b> · <b style="color:var(--red)">마진(빨강)</b> 구성. 행을 클릭하면 채널별 상세가 펼쳐집니다. 판매가 미입력 채널은 빈 칸. · 수수료: 판매자배송·로켓그로스 10.8% / 스마트스토어 4.78% / 오늘의집 13.64% · 채널별 광고비는 좌측 사이드바에서 입력.
+        막대그래프 = 공급가(부가세 제외) 대비 <b>원가(검정)</b> · <b>경비(회색)</b> · <b style="color:var(--red)">마진(빨강)</b> 구성. 행을 클릭하면 채널별 상세가 펼쳐집니다. 판매가 미입력 채널은 빈 칸. · 수수료: 판매자배송·로켓그로스 10.8% / 스마트스토어 4.78% / 오늘의집 13.64% · 광고비는 좌측 하단 <b>채널/상품별 광고비</b>에서 상품군×채널로 입력.
       </div>
     </div>
 
@@ -986,13 +1029,13 @@ td.gauge-cell { padding: 7px 12px; text-align: left; }
     </div>
     <div class="modal-body">
       <div class="csv-field">
-        <label class="csv-label" for="csvUrlInput">CSV 링크 (구글 시트 · 웹에 게시 → CSV)</label>
-        <input id="csvUrlInput" class="csv-input" type="url" placeholder="https://docs.google.com/spreadsheets/d/e/.../pub?output=csv" />
+        <label class="csv-label" for="csvUrlInput">CSV 링크 (고정 · 원가 마스터 시트)</label>
+        <input id="csvUrlInput" class="csv-input" type="url" readonly title="고정 소스입니다 — 변경하려면 코드의 FIXED_CSV_URL 를 수정하세요" />
       </div>
       <div class="csv-actions">
         <button class="btn primary" onclick="loadFromCsvInput()">
           <span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
-          불러오기 / 동기화
+          지금 새로고침
         </button>
         <span class="csv-status" id="csvStatus"></span>
       </div>
@@ -1002,8 +1045,34 @@ td.gauge-cell { padding: 7px 12px; text-align: left; }
         · <b>풀필먼트</b>는 로켓그로스 전용 물류비(입고+보관+배송)로, 로켓그로스 경비 = 풀필먼트+수수료+광고로 계산됩니다. 다른 채널은 배송+수수료+광고.<br>
         · 판매하지 않는 채널은 가격을 <b>비워두면 "판매 안 함"</b>으로 표시됩니다.<br>
         · 구글 시트: <b>파일 → 공유 → 웹에 게시</b> → 해당 시트, 형식 <b>CSV</b> 선택 → 생성된 링크를 붙여넣으세요.<br>
-        · 시트의 로우데이터를 수정한 뒤 이 버튼으로 다시 동기화하면 됩니다. 링크는 저장되어 다음 접속 시 자동으로 불러옵니다.
+        · 시트의 로우데이터를 수정한 뒤 이 버튼으로 다시 동기화하면 됩니다. 링크는 코드에 고정되어 있어 접속 시 자동으로 불러옵니다.
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════
+     MODAL · 채널/상품별 광고비
+═══════════════════════════════════════ -->
+<div class="modal-overlay" id="adModal" onclick="if(event.target===this)closeAdModal()">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <span class="modal-title">채널/상품별 광고비</span>
+        <span class="modal-subtitle">상품군 × 채널 · 광고비 / 판매수량</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn" onclick="clearAdByProduct()">상품별 값 비우기</button>
+        <button class="modal-close" onclick="closeAdModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="info-note" style="margin-bottom:18px">
+        각 칸에 <b>기간 누적 광고비</b>와 그 기간의 <b>판매수량</b>을 넣으면 <b>개당 광고비 = 광고비 ÷ 수량</b>으로 환산되어 해당 상품군·채널의 경비에 반영됩니다.<br>
+        · 상품군에 값을 넣지 않으면 맨 위 <b>채널 기본값</b>이 적용됩니다.<br>
+        · 입력은 자동 저장되며 이 브라우저에만 보관됩니다.
+      </div>
+      <div id="adModalBody"></div>
     </div>
   </div>
 </div>
@@ -1011,34 +1080,30 @@ td.gauge-cell { padding: 7px 12px; text-align: left; }
 <script>
 /* ─── Constants ─── */
 const VAT_RATE = 10;
+/* key = 광고비 저장 키 (상품군별 광고비가 채널 단위로 들어감) */
 const channels = [
-  { name: '쿠팡 판매자배송', feeRate: 10.8,    adGroup: 'coupang' },
-  { name: '쿠팡 로켓그로스', feeRate: 10.8,    adGroup: 'coupang', fulfillment: true },
-  { name: '스마트스토어',     feeRate: 4.7818,  adGroup: 'store'   },
-  { name: '오늘의집',       feeRate: 13.64,   adGroup: 'ohouse'  }
-];
-/* 광고비 공유 그룹 — 쿠팡 2채널은 광고를 함께 운영하므로 동일 데이터 공유 */
-const AD_GROUPS = [
-  { key: 'coupang', label: '쿠팡 (판매자배송·로켓그로스)' },
-  { key: 'store',   label: '스마트스토어' },
-  { key: 'ohouse',  label: '오늘의집' }
+  { name: '쿠팡 판매자배송', short: '쿠팡',   feeRate: 10.8,    key: 'coupang' },
+  { name: '쿠팡 로켓그로스', short: '그로스', feeRate: 10.8,    key: 'growth', fulfillment: true },
+  { name: '스마트스토어',     short: '스스',   feeRate: 4.7818,  key: 'store'  },
+  { name: '오늘의집',       short: '오집',   feeRate: 13.64,   key: 'ohouse' }
 ];
 const EXCEL_HEADERS = ['상품명','원단','가공','포장','부자재','배송','풀필먼트','판매자배송가','로켓그로스가','스마트스토어가','오늘의집가'];
 
 /* 샘플 데이터 (CSV 미연동 시 표시) — prices: [판매자배송가, 로켓그로스가, 스마트스토어가, 오늘의집가]
    ※ 숫자는 자리표시용 예시값입니다. 실제 원가/판매가는 CSV 연동으로 채워주세요.
-   상품명 = "상품군 + 사이즈" → 사이드바엔 군(솔트쉬폰 1P / 솔트쉬폰 2P / 소이암막 2P)만 표시되고,
+   ※ 평소엔 아래 FIXED_CSV_URL 시트가 자동으로 덮어쓰므로, 이 샘플은 CSV 로드 실패 시 폴백입니다.
+   상품명 = "제품명+구성 패턴 사이즈" 또는 "제품명_패턴_사이즈 구성" → 사이드바엔 군만 표시되고,
    군을 누르면 해당 사이즈 옵션만 메인에 노출됩니다. */
 const DEFAULT_PRODUCTS = [
-  // 솔트쉬폰 1P → 군 "솔트쉬폰 1P"
+  // 솔트쉬폰 1P 나비 → 군 "솔트쉬폰 1P 나비"
   { name:'솔트쉬폰_나비_가로100 x 세로135 cm 1P', fabric:10800, process:9600,  pack:1000, material:600, ship:2727, fulfillment:3200, prices:[39900,41900,35900,44900] },
   { name:'솔트쉬폰_나비_가로100 x 세로180 cm 1P', fabric:12500, process:10600, pack:1000, material:700, ship:3000, fulfillment:3400, prices:[45900,47900,41900,49900] },
   { name:'솔트쉬폰_나비_가로130 x 세로230 cm 1P', fabric:15500, process:12600, pack:950,  material:800, ship:3500, fulfillment:3700, prices:[54900,56900,49900,59900] },
-  // 솔트쉬폰 2P → 군 "솔트쉬폰 2P"
+  // 솔트쉬폰 2P 나비 → 군 "솔트쉬폰 2P 나비"
   { name:'솔트쉬폰_나비_가로100 x 세로135 cm 2P', fabric:21600, process:15200, pack:1300, material:900, ship:3000, fulfillment:3600, prices:[69900,71900,64900,75900] },
   { name:'솔트쉬폰_나비_가로100 x 세로180 cm 2P', fabric:24500, process:17200, pack:1300, material:1000,ship:3500, fulfillment:3900, prices:[79900,81900,74900,85900] },
   { name:'솔트쉬폰_나비_가로130 x 세로230 cm 2P', fabric:30500, process:21200, pack:1250, material:1100,ship:4500, fulfillment:4300, prices:[94900,96900,87900,99900] },
-  // 소이암막 2P → 군 "소이암막 2P"
+  // 소이암막 2P 무지 → 군 "소이암막 2P 무지"
   { name:'소이암막_무지_가로100 x 세로135 cm 2P', fabric:25600, process:16200, pack:1300, material:900, ship:3000, fulfillment:3700, prices:[79900,81900,74900,85900] },
   { name:'소이암막_무지_가로100 x 세로180 cm 2P', fabric:28500, process:18200, pack:1300, material:1000,ship:3500, fulfillment:4000, prices:[89900,91900,84900,95900] },
   { name:'소이암막_무지_가로130 x 세로230 cm 2P', fabric:34500, process:22200, pack:1250, material:1200,ship:4500, fulfillment:4400, prices:[109900,111900,99900,119900] }
@@ -1048,17 +1113,40 @@ const DEFAULT_PRODUCTS = [
 const fmt  = n => Math.round(n).toLocaleString('ko-KR');
 const pct  = n => (n * 100).toFixed(1) + '%';
 
-/* 상품군 = "제품명(맨 앞) + 구성(맨 뒤 N P)"
-   로우데이터 예) "솔트쉬폰_나비_가로150 x 세로150 cm 1P"
-     → 제품명 "솔트쉬폰" (첫 '_'/공백 앞) + 구성 "1P" (맨 뒤 숫자+P) = 군 "솔트쉬폰 1P" */
+/* 상품군 = "제품명 + 구성(N P) + 패턴(민자/나비/무지…)"
+   시트 표기 두 가지를 모두 지원합니다.
+     1) 구성이 제품명에 붙은 형태  "솔트쉬폰1P 나비 가로100 x 세로150 cm"  → "솔트쉬폰 1P 나비"
+     2) 언더스코어 + 맨 뒤 구성     "솔트쉬폰_나비_가로150 x 세로150 cm 1P" → "솔트쉬폰 1P 나비"
+   패턴은 두 번째 토큰에서 가져오되, 사이즈/수량 표기(숫자·cm·가로·세로)면 패턴 없음으로 봅니다.
+     "일반레일 8자" → "일반레일",  "솔트쉬폰_가로100 x 세로135 cm 1P" → "솔트쉬폰 1P" */
 function productGroup(name) {
-  const n = String(name).trim();
-  const base = n.split(/[_\s]/)[0].trim();                 // 맨 앞 제품명
-  const pm   = n.match(/(\d+)\s*P\b\s*$/i);                // 맨 뒤 구성(1P/2P…)
-  const pack = pm ? pm[1] + 'P' : '';
-  return (base + (pack ? ' ' + pack : '')).trim() || n;
+  const n     = String(name).trim();
+  const parts = n.split(/[_\s]+/).filter(Boolean);
+  const head  = parts[0] || n;
+
+  // 구성(1P/2P…) — 맨 앞 토큰에 붙어있거나(솔트쉬폰1P), 이름 맨 뒤에 따로 있음(… cm 1P)
+  let base = head, pack = '';
+  const hm = head.match(/^(.+?)(\d+)\s*P$/i);
+  if (hm) { base = hm[1]; pack = hm[2] + 'P'; }
+  else {
+    const tm = n.match(/(\d+)\s*P\b\s*$/i);
+    if (tm) pack = tm[1] + 'P';
+  }
+
+  // 패턴 — 두 번째 토큰 (사이즈/수량 표기는 제외)
+  const raw = parts[1] || '';
+  const variant = (!raw || /[0-9]|cm|가로|세로/i.test(raw)) ? '' : raw;
+
+  return [base, pack, variant].filter(Boolean).join(' ') || n;
 }
-/* 등장 순서대로 상품군 → 해당 상품 인덱스 배열 */
+
+/* 사이드바 정렬 순서: 쉬폰 → 암막 → 기타(레일 등) */
+function groupRank(g) {
+  if (/쉬폰/.test(g)) return 0;
+  if (/암막/.test(g)) return 1;
+  return 2;
+}
+/* 상품군 → 해당 상품 인덱스 배열 (쉬폰 상단 · 암막 하단, 각 묶음 안에서는 가나다순) */
 function getGroups() {
   const map = new Map();
   products.forEach((p, i) => {
@@ -1066,51 +1154,94 @@ function getGroups() {
     if (!map.has(g)) map.set(g, []);
     map.get(g).push(i);
   });
-  return map;
+  return new Map([...map.entries()].sort((a, b) =>
+    (groupRank(a[0]) - groupRank(b[0])) || a[0].localeCompare(b[0], 'ko')
+  ));
 }
 
 function saveProducts() { localStorage.setItem('haeumchang-products', JSON.stringify(products)); }
 
-/* 광고 그룹별 누적 광고비/판매수량 → 그룹 단위 광고비 (쿠팡 2채널 공유) */
-function loadAdStats() {
-  const base = {};
-  AD_GROUPS.forEach(g => base[g.key] = { ad: 0, sales: 0 });
+/* ─── 광고비 ───
+   adByProduct : { "<상품군>": { "<채널키>": {ad, sales} } }  ← 상품군 × 채널 단위
+   adDefaults  : { "<채널키>": {ad, sales} }                   ← 상품군에 값이 없을 때 적용
+   개당 광고비 = 광고비 ÷ 판매수량 */
+const AD_NUM = x => (x ? { ad: Number(x.ad) || 0, sales: Number(x.sales) || 0 } : { ad: 0, sales: 0 });
 
-  // v3 (그룹 기반) 우선
-  const v3 = JSON.parse(localStorage.getItem('haeumchang-ad-v3') || 'null');
-  if (v3 && typeof v3 === 'object' && !Array.isArray(v3)) {
-    AD_GROUPS.forEach(g => {
-      if (v3[g.key]) base[g.key] = { ad: Number(v3[g.key].ad) || 0, sales: Number(v3[g.key].sales) || 0 };
-    });
+/* 채널별 기본값 — v3(쿠팡 2채널 공유) → v4(채널 4개 분리) 마이그레이션 포함 */
+function loadAdDefaults() {
+  const base = {};
+  channels.forEach(c => base[c.key] = { ad: 0, sales: 0 });
+
+  const v4 = JSON.parse(localStorage.getItem('haeumchang-ad-default-v4') || 'null');
+  if (v4 && typeof v4 === 'object' && !Array.isArray(v4)) {
+    channels.forEach(c => { if (v4[c.key]) base[c.key] = AD_NUM(v4[c.key]); });
     return base;
   }
 
-  // v2 (채널 배열) 마이그레이션 → 쿠팡 2채널 합산
+  // v3 (coupang/store/ohouse) — 쿠팡 값은 판매자배송·로켓그로스 양쪽에 동일 적용
+  const v3 = JSON.parse(localStorage.getItem('haeumchang-ad-v3') || 'null');
+  if (v3 && typeof v3 === 'object' && !Array.isArray(v3)) {
+    base.coupang = AD_NUM(v3.coupang);
+    base.growth  = AD_NUM(v3.coupang);
+    base.store   = AD_NUM(v3.store);
+    base.ohouse  = AD_NUM(v3.ohouse);
+    return base;
+  }
+
+  // v2 (채널 배열)
   const v2 = JSON.parse(localStorage.getItem('haeumchang-ad-v2') || 'null');
   if (Array.isArray(v2)) {
-    const n = (x) => (x ? { ad: Number(x.ad) || 0, sales: Number(x.sales) || 0 } : { ad: 0, sales: 0 });
     if (v2.length >= 4) {
-      const a = n(v2[0]), b = n(v2[1]);
-      base.coupang = { ad: a.ad + b.ad, sales: a.sales + b.sales };
-      base.store   = n(v2[2]);
-      base.ohouse  = n(v2[3]);
+      base.coupang = AD_NUM(v2[0]); base.growth = AD_NUM(v2[1]);
+      base.store   = AD_NUM(v2[2]); base.ohouse = AD_NUM(v2[3]);
     } else if (v2.length === 3) {       // [쿠팡, 스토어, 오늘집]
-      base.coupang = n(v2[0]); base.store = n(v2[1]); base.ohouse = n(v2[2]);
+      base.coupang = AD_NUM(v2[0]); base.growth = AD_NUM(v2[0]);
+      base.store   = AD_NUM(v2[1]); base.ohouse = AD_NUM(v2[2]);
     }
     return base;
   }
 
   // 최초: 기존 단일 값 또는 샘플
   const old = JSON.parse(localStorage.getItem('haeumchang-ad') || 'null');
-  if (old) base.coupang = { ad: Number(old.totalAd) || 0, sales: Number(old.totalSales) || 0 };
-  else     base.coupang = { ad: 74684081, sales: 7154 };
+  const seed = old ? { ad: Number(old.totalAd) || 0, sales: Number(old.totalSales) || 0 }
+                   : { ad: 74684081, sales: 7154 };
+  base.coupang = { ...seed };
+  base.growth  = { ...seed };
   return base;
 }
-function saveAdStats() { localStorage.setItem('haeumchang-ad-v3', JSON.stringify(adStats)); }
 
-function getAdPerUnit(ci) {
-  const s = adStats[channels[ci].adGroup] || { ad: 0, sales: 0 };
-  return s.sales > 0 ? Math.round(s.ad / s.sales) : 0;
+/* 상품군별 광고비 */
+function loadAdByProduct() {
+  const raw = JSON.parse(localStorage.getItem('haeumchang-ad-product-v4') || 'null');
+  const out = {};
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    Object.keys(raw).forEach(g => {
+      const row = raw[g];
+      if (!row || typeof row !== 'object') return;
+      const clean = {};
+      channels.forEach(c => { if (row[c.key]) clean[c.key] = AD_NUM(row[c.key]); });
+      if (Object.keys(clean).length) out[g] = clean;
+    });
+  }
+  return out;
+}
+
+function saveAdStats() {
+  localStorage.setItem('haeumchang-ad-default-v4', JSON.stringify(adDefaults));
+  localStorage.setItem('haeumchang-ad-product-v4', JSON.stringify(adByProduct));
+}
+
+/* 상품군에 입력된 값이 있으면 그것을, 없으면 채널 기본값을 사용 */
+function adEntry(group, chKey) {
+  const row = adByProduct[group];
+  if (row && row[chKey] && (row[chKey].ad > 0 || row[chKey].sales > 0)) return row[chKey];
+  return adDefaults[chKey] || { ad: 0, sales: 0 };
+}
+function perUnit(e) { return e && e.sales > 0 ? Math.round(e.ad / e.sales) : 0; }
+
+/* 개당 광고비 — 상품(군) × 채널 */
+function getAdPerUnit(prod, ci) {
+  return perUnit(adEntry(productGroup(prod.name), channels[ci].key));
 }
 
 /* 채널 추가/변경 시 상품 가격 배열 길이 보정 (로켓그로스 추가분은 판매자배송가 복사) */
@@ -1125,12 +1256,16 @@ function normalizeProducts(list) {
 }
 
 /* ─── State ─── */
-/* 샘플 데이터 버전 — 올리면 기존 브라우저에 캐시된 옛 샘플(시트커터 등)을 1회 초기화.
-   단, CSV로 직접 불러온 데이터(haeumchang-csv-url 있음)는 보존. */
-const SAMPLE_VERSION = '2026-06-saltchiffon-v2';
-const _hasCsv = !!localStorage.getItem('haeumchang-csv-url');
-if (!_hasCsv && localStorage.getItem('haeumchang-sample-version') !== SAMPLE_VERSION) {
+/* 고정 CSV 소스 — 해움창 원가 마스터 시트 (구글 시트 · 웹에 게시 → CSV).
+   페이지를 열 때마다 이 시트를 자동으로 불러와 상품 목록을 덮어씁니다. */
+const FIXED_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTwQbkQwfckcp9NAckBuICRmFRZeafV3UNN5Ziu5qRqzKq-sMO-Q2wRN49GkDmHiQ/pub?gid=805504830&single=true&output=csv';
+
+/* 캐시 버전 — 올리면 기존 브라우저에 저장된 옛 상품 목록을 1회 초기화.
+   (CSV 자동 동기화가 곧바로 최신 데이터로 다시 채웁니다) */
+const SAMPLE_VERSION = '2026-10-fixed-csv-v1';
+if (localStorage.getItem('haeumchang-sample-version') !== SAMPLE_VERSION) {
   localStorage.removeItem('haeumchang-products');
+  localStorage.removeItem('haeumchang-csv-url');   // 사용자별 저장 링크는 더 이상 쓰지 않음
 }
 localStorage.setItem('haeumchang-sample-version', SAMPLE_VERSION);
 const _storedProducts = JSON.parse(localStorage.getItem('haeumchang-products') || 'null');
@@ -1141,8 +1276,9 @@ let groupKeys    = [];          // 렌더된 상품군 키 목록 (사이드바 
 let showAvg      = false;       // 헤더 클릭 시 채널별 평균 행 표시
 let currentPage  = 'analysis';
 let focusMetric  = '';   // '' | 'cost' | 'exp' | 'mar' — 매트릭스 막대 단일 항목 비교
-let adStats      = loadAdStats();
-let csvUrl       = localStorage.getItem('haeumchang-csv-url') || '';
+let adDefaults   = loadAdDefaults();   // 채널별 기본 광고비
+let adByProduct  = loadAdByProduct();  // 상품군 × 채널 광고비
+let csvUrl       = FIXED_CSV_URL;   // 고정 소스
 
 function calc(p, ci, adPerUnit) {
   const price      = p.prices[ci];
@@ -1183,43 +1319,107 @@ function showPage(page) {
   }
 }
 
-/* ─── Render: Channel Ad Panel (1회 생성, 입력 시 카드만 갱신) ─── */
-function renderAdPanel() {
-  const body = document.getElementById('adPanelBody');
-  body.innerHTML = AD_GROUPS.map(g => `
-    <div class="ad-channel">
-      <div class="ad-ch-head">
-        <span class="ad-ch-name">${g.label}</span>
-        <span class="ad-ch-unit" id="adUnit-${g.key}">—</span>
-      </div>
-      <div class="ad-fields">
-        <input class="ad-input" id="adSpend-${g.key}" type="number" min="0" placeholder="광고비" value="${adStats[g.key].ad   || ''}" />
-        <input class="ad-input" id="adQty-${g.key}"   type="number" min="0" placeholder="수량"   value="${adStats[g.key].sales || ''}" />
-      </div>
-    </div>`).join('');
+/* ─── 채널/상품별 광고비 모달 ───
+   섹션 1 = 채널 기본값, 섹션 2~ = 상품군별 (쿠팡 / 그로스 / 스스 / 오집) */
 
-  AD_GROUPS.forEach(g => {
-    document.getElementById('adSpend-' + g.key).addEventListener('input', e => {
-      adStats[g.key].ad = parseFloat(e.target.value) || 0;
-      saveAdStats(); renderMatrix();
-    });
-    document.getElementById('adQty-' + g.key).addEventListener('input', e => {
-      adStats[g.key].sales = parseFloat(e.target.value) || 0;
-      saveAdStats(); renderMatrix();
-    });
-  });
-  updateAdUnits();
+/* 사이드바 버튼 요약 — 상품별로 직접 입력된 칸 수 */
+function updateAdUnits() {
+  const el = document.getElementById('adOpenSub');
+  if (!el) return;
+  let n = 0;
+  Object.values(adByProduct).forEach(row =>
+    channels.forEach(c => { if (row[c.key] && (row[c.key].ad > 0 || row[c.key].sales > 0)) n++; }));
+  el.textContent = n ? (n + '개 칸 직접 입력됨') : '채널 기본값 적용 중';
 }
 
-function updateAdUnits() {
-  AD_GROUPS.forEach(g => {
-    const el = document.getElementById('adUnit-' + g.key);
-    if (!el) return;
-    const s = adStats[g.key] || { ad: 0, sales: 0 };
-    const u = s.sales > 0 ? Math.round(s.ad / s.sales) : 0;
-    el.textContent = u > 0 ? fmt(u) + '원' : '광고 없음';
-    el.classList.toggle('zero', u <= 0);
-  });
+/* 한 칸(광고비/수량 + 개당 표시) */
+function adCellRow(scope, group, ch) {
+  const e   = (scope === 'default')
+    ? (adDefaults[ch.key] || { ad: 0, sales: 0 })
+    : ((adByProduct[group] && adByProduct[group][ch.key]) || { ad: 0, sales: 0 });
+  const own = e.ad > 0 || e.sales > 0;
+  const u   = own ? perUnit(e) : (scope === 'default' ? perUnit(e) : perUnit(adEntry(group, ch.key)));
+  const g   = escHtml(group);
+  return `<div class="adm-row">
+    <span class="adm-ch">${ch.short}<span class="adm-ch-full">${ch.name}</span></span>
+    <input class="ad-input" type="number" min="0" placeholder="광고비"
+           data-scope="${scope}" data-group="${g}" data-ch="${ch.key}" data-f="ad"
+           value="${e.ad || ''}" />
+    <input class="ad-input" type="number" min="0" placeholder="수량"
+           data-scope="${scope}" data-group="${g}" data-ch="${ch.key}" data-f="sales"
+           value="${e.sales || ''}" />
+    <span class="adm-unit ${u > 0 ? '' : 'zero'}${(!own && scope !== 'default') ? ' inherit' : ''}">${
+      u > 0 ? fmt(u) + '원' : '—'
+    }</span>
+  </div>`;
+}
+
+function renderAdModal() {
+  const body = document.getElementById('adModalBody');
+  if (!body) return;
+
+  const defaults = `<div class="adm-group is-default">
+      <div class="adm-group-head"><span class="adm-group-name">채널 기본값</span>
+        <span class="adm-group-note">상품군에 값이 없을 때 적용</span></div>
+      ${channels.map(ch => adCellRow('default', '', ch)).join('')}
+    </div>`;
+
+  const groups = [...getGroups().keys()].map(g => `
+    <div class="adm-group">
+      <div class="adm-group-head"><span class="adm-group-name">${escHtml(g)}</span></div>
+      ${channels.map(ch => adCellRow('product', g, ch)).join('')}
+    </div>`).join('');
+
+  body.innerHTML = defaults + (groups || '<div class="empty-state" style="padding:18px 0">상품 없음</div>');
+}
+
+/* 입력 → 자동 저장. 1128행 재계산이 무거우므로 매트릭스는 디바운스 */
+let _adRerender = null;
+function onAdInput(e) {
+  const t = e.target;
+  if (!t.matches('#adModalBody input[data-ch]')) return;
+  const { scope, group, ch, f } = t.dataset;
+  const v = Math.max(0, parseFloat(t.value) || 0);
+
+  if (scope === 'default') {
+    (adDefaults[ch] = adDefaults[ch] || { ad: 0, sales: 0 })[f] = v;
+  } else {
+    const row = (adByProduct[group] = adByProduct[group] || {});
+    (row[ch] = row[ch] || { ad: 0, sales: 0 })[f] = v;
+    if (!row[ch].ad && !row[ch].sales) delete row[ch];
+    if (!Object.keys(row).length) delete adByProduct[group];
+  }
+  saveAdStats();
+  updateAdUnits();
+
+  // 같은 칸의 개당 광고비만 즉시 갱신
+  const unitEl = t.parentElement.querySelector('.adm-unit');
+  if (unitEl) {
+    const u = perUnit(scope === 'default' ? adDefaults[ch] : adEntry(group, ch));
+    unitEl.textContent = u > 0 ? fmt(u) + '원' : '—';
+    unitEl.classList.toggle('zero', u <= 0);
+    unitEl.classList.toggle('inherit', scope !== 'default' && !(adByProduct[group] && adByProduct[group][ch]));
+  }
+
+  clearTimeout(_adRerender);
+  _adRerender = setTimeout(renderMatrix, 300);
+}
+
+function clearAdByProduct() {
+  if (!Object.keys(adByProduct).length) { alert('상품별로 입력된 값이 없습니다.'); return; }
+  if (!confirm('상품별 광고비를 모두 비웁니다.\n채널 기본값은 그대로 유지됩니다. 계속할까요?')) return;
+  adByProduct = {};
+  saveAdStats();
+  renderAdModal();
+  updateAdUnits();
+  renderMatrix();
+}
+
+function openAdModal()  { renderAdModal(); document.getElementById('adModal').classList.add('open'); }
+function closeAdModal() {
+  clearTimeout(_adRerender);
+  document.getElementById('adModal').classList.remove('open');
+  renderMatrix();
 }
 
 /* ─── Render: Sidebar Product List ─── */
@@ -1253,7 +1453,7 @@ function renderPills() {
 /* ─── 채널별 상세 (아코디언, 각 채널 컬럼 아래 정렬 · 막대 없음) ─── */
 function buildChannelDetail(p) {
   const cards = channels.map((ch, i) => {
-    const adPerUnit = getAdPerUnit(i);
+    const adPerUnit = getAdPerUnit(p, i);
     const cr  = calc(p, i, adPerUnit);
 
     if (!cr.active) {
@@ -1311,8 +1511,8 @@ function buildMtxBar(costRate, expRate, profRate) {
 /* 현재 노출 중인 옵션들의 채널별 평균 행 (헤더 클릭 시 표시) */
 function buildAvgRow(visible) {
   const cells = channels.map((ch, ci) => {
-    const adpu = getAdPerUnit(ci);
-    const list = visible.map(p => calc(p, ci, adpu)).filter(cr => cr.active);
+    // 광고비가 상품군마다 다르므로 상품별로 계산
+    const list = visible.map(p => calc(p, ci, getAdPerUnit(p, ci))).filter(cr => cr.active);
     if (!list.length) return `<td class="gauge-cell"><div class="mtx-empty"></div></td>`;
     const avg = key => list.reduce((s, c) => s + c[key], 0) / list.length;
     return `<td class="gauge-cell"><div class="mtx-bar">${buildMtxBar(avg('costRate'), avg('expRate'), avg('profRate'))}</div></td>`;
@@ -1345,7 +1545,7 @@ function renderMatrix() {
   const rows = products.map((prod, pi) => {
     if (!inView(prod)) return '';
     const cells = channels.map((ch, ci) => {
-      const cr = calc(prod, ci, getAdPerUnit(ci));
+      const cr = calc(prod, ci, getAdPerUnit(prod, ci));
       if (!cr.active) return `<td class="gauge-cell"><div class="mtx-empty"></div></td>`;
       return `<td class="gauge-cell"><div class="mtx-bar">${buildMtxBar(cr.costRate, cr.expRate, cr.profRate)}</div></td>`;
     }).join('');
@@ -1369,8 +1569,7 @@ function renderMatrix() {
   }
 }
 
-/* ─── CSV 연동 (스프레드시트 → CSV 링크) ─── */
-function saveCsvUrl(u) { csvUrl = u; localStorage.setItem('haeumchang-csv-url', u || ''); }
+/* ─── CSV 연동 (고정 소스: FIXED_CSV_URL) ─── */
 
 function setSyncStatus(t) {
   const el = document.getElementById('csvStatus');
@@ -1455,12 +1654,8 @@ async function syncFromCsv(url, silent) {
   }
 }
 
-function loadFromCsvInput() {
-  const u = document.getElementById('csvUrlInput').value.trim();
-  if (!u) { alert('CSV 링크를 입력하세요.'); return; }
-  saveCsvUrl(u);
-  syncFromCsv(u, false);
-}
+/* 고정 시트를 다시 불러오기 */
+function loadFromCsvInput() { syncFromCsv(FIXED_CSV_URL, false); }
 
 function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
@@ -1522,14 +1717,14 @@ function openMasterModal() {
   if (location.protocol === 'file:') {
     setSyncStatus('⚠ file:// 로 열림 — 프록시로 우회 시도됩니다');
   } else {
-    setSyncStatus(csvUrl ? ('현재 ' + products.length + '개 상품 로드됨') : '링크 미설정');
+    setSyncStatus('현재 ' + products.length + '개 상품 로드됨');
   }
   document.getElementById('masterModal').classList.add('open');
 }
 function closeMasterModal() { document.getElementById('masterModal').classList.remove('open'); }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') closeMasterModal();
+  if (e.key === 'Escape') { closeMasterModal(); closeAdModal(); }
 });
 
 /* ─── Init ─── */
@@ -1539,9 +1734,10 @@ if (location.protocol === 'file:') {
 }
 saveProducts();   // 채널 추가 마이그레이션 결과 저장
 saveAdStats();
-renderAdPanel();
+document.getElementById('adModalBody').addEventListener('input', onAdInput);
+updateAdUnits();
 renderAll();
-if (csvUrl && location.protocol !== 'file:') syncFromCsv(csvUrl, true);   // 저장된 링크가 있으면 자동 동기화
+syncFromCsv(FIXED_CSV_URL, true);   // 고정 시트 자동 동기화 (file:// 은 프록시로 우회)
 </script>
 </body>
 </html>

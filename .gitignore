@@ -5,3 +5,6 @@ dist/
 *.log
 
 .claude/
+
+# 아티팩트 미리보기용 생성물 (시트 스냅샷 내장) — 배포 대상 아님
+dist-preview.html

@@ -401,6 +401,33 @@ body {
   width: 100%;
 }
 .product-list-item:last-child { border-bottom: none; }
+
+/* 출시상태 섹션 헤더 */
+.pl-status-head {
+  width: 100%;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 11px 8px 7px;
+  margin-top: 4px;
+  background: none;
+  border: none; border-top: 1px solid var(--border);
+  font-family: inherit; text-align: left; cursor: pointer;
+  transition: background 0.12s;
+}
+.pl-status-head:hover { background: rgba(0,0,0,0.03); }
+.pl-status-name {
+  display: flex; align-items: center; gap: 7px;
+  font-size: 10px; font-weight: 900; letter-spacing: 0.02em;
+  color: var(--text-secondary, var(--text-tertiary));
+}
+.pl-status-name::before {
+  content: ''; width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+}
+.pl-status-head.live .pl-status-name::before { background: #16a34a; }
+.pl-status-head.soon .pl-status-name::before { background: #e0952b; }
+.pl-status-count { font-size: 9px; font-weight: 800; color: var(--text-tertiary); }
+.pl-status-head.active .pl-status-name { color: var(--text-primary); }
+.pl-status-head.active.live  { box-shadow: inset 2px 0 0 #16a34a; }
+.pl-status-head.active.soon  { box-shadow: inset 2px 0 0 #e0952b; }
 .product-list-item:hover { color: var(--text-secondary); background: var(--bg-hover); }
 .product-list-item .marker {
   width: 6px; height: 6px;
@@ -542,7 +569,7 @@ td.gauge-cell { padding: 9px 10px; vertical-align: middle; }
 
 /* 상세 (채널 컬럼 아래 정렬, 막대 없음) */
 .detail-row > td { padding: 0; border-top: 1px solid var(--border-strong); background: var(--bg-hover); }
-.detail-grid { display: grid; grid-template-columns: 28% 18% 18% 18% 18%; }
+.detail-grid { display: grid; grid-template-columns: 25% 15% 15% 15% 15% 15%; }
 .ch-detail { padding: 15px 14px 16px; border-left: 1px solid var(--border); }
 .ch-detail.inactive { opacity: 0.5; }
 .chd-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 11px; }
@@ -1169,6 +1196,13 @@ function getGroups() {
   ));
 }
 
+/* 상품/그룹의 출시상태 ('판매중' | '출시예정') — 비어있으면 '판매중' */
+function productStatus(p) { return (p && p.status && String(p.status).trim()) || '판매중'; }
+function groupStatus(key, groups) {
+  const idxs = (groups || getGroups()).get(key);
+  return (idxs && idxs.length) ? productStatus(products[idxs[0]]) : '판매중';
+}
+
 function saveProducts() { localStorage.setItem('haeumchang-products', JSON.stringify(products)); }
 
 /* ─── 광고비 (월별 CSV 에서 로드) ───
@@ -1239,12 +1273,18 @@ function calc(p, ci, adPerUnit) {
   const feeRate    = channels[ci].feeRate;
   const priceExVat = price / (1 + VAT_RATE / 100);
   const cost       = p.fabric + p.process + p.pack + (p.material || 0); // 원가 = 원단+가공+포장+부자재
-  const fee        = price * (feeRate / 100);
+  // 수수료 — 시트와 동일하게 VAT 포함 금액을 10원 단위 올림 후 VAT 제외 환산
+  const fee        = active ? Math.ceil(price * (feeRate / 100) * 1.1 / 10) * 10 / 1.1 : 0;
   const logistics  = channels[ci].fulfillment ? (p.fulfillment || 0) : p.ship; // 로켓그로스=풀필먼트, 그 외=배송
-  const exp        = logistics + fee + adPerUnit;
+  // 반품 비용 — 판매자배송 계열: 반품률 × (반품 회수비 + 포장비) / 로켓그로스: 반품률 × (입출고비+배송비)
+  const retRate    = channels[ci].returnRate || 0;
+  const returnCost = retRate * (channels[ci].fulfillment ? (fulfillReturnMap[p.fulSel] || 0) : ((shipReturnMap[p.shipSel] || 0) + (p.pack || 0)));
+  const exp        = logistics + fee + returnCost + adPerUnit;
+  const preAd      = priceExVat - cost - logistics - fee - returnCost;   // 광고 전 이익(VAT 제외)
+  const endRoas    = active && preAd > 0 ? price / (preAd * 1.1) : null; // END ROAS (판매가·광고비 VAT 포함 기준)
   const profit     = priceExVat - cost - exp;
   return {
-    active, price, priceExVat, cost, fee, exp, profit, logistics,
+    active, price, priceExVat, cost, fee, exp, profit, logistics, returnCost, endRoas,
     costRate:  active ? cost   / priceExVat : 0,
     expRate:   active ? exp    / priceExVat : 0,
     profRate:  active ? profit / priceExVat : 0
@@ -1283,20 +1323,44 @@ function renderPills() {
   [...selectedGroups].forEach(k => { if (!groups.has(k)) selectedGroups.delete(k); });
   if (!groupKeys.length) {
     container.innerHTML = '<div class="empty-state" style="padding:18px 8px">상품 없음</div>';
-  } else {
-    const allBtn =
-      `<button class="product-list-item all-item ${selectedGroups.size === 0 ? 'active' : ''}" onclick="selectAllGroups()">
-         <span class="marker"></span><span class="pl-name">전체</span>
-         <span class="pl-count">${products.length}</span>
+    document.getElementById('productCount').textContent = 0;
+    return;
+  }
+
+  // 각 상품군의 출시상태(단일) 산출 → 상태별 섹션으로 분리
+  const statusOf = {};
+  groupKeys.forEach(k => { statusOf[k] = groupStatus(k, groups); });
+  const ORDER = ['판매중', '출시예정'];
+  const present = [...new Set(groupKeys.map(k => statusOf[k]))];
+  const statuses = [...ORDER.filter(s => present.includes(s)), ...present.filter(s => !ORDER.includes(s))];
+
+  const allBtn =
+    `<button class="product-list-item all-item ${selectedGroups.size === 0 ? 'active' : ''}" onclick="selectAllGroups()">
+       <span class="marker"></span><span class="pl-name">전체</span>
+       <span class="pl-count">${products.length}</span>
+     </button>`;
+
+  const sections = statuses.map(st => {
+    const keys = groupKeys.filter(k => statusOf[k] === st);
+    const prodCount = keys.reduce((s, k) => s + groups.get(k).length, 0);
+    const statusActive = selectedGroups.size > 0 && keys.length === selectedGroups.size && keys.every(k => selectedGroups.has(k));
+    const cls = st === '출시예정' ? 'soon' : 'live';
+    const head =
+      `<button class="pl-status-head ${cls} ${statusActive ? 'active' : ''}" onclick="selectStatus('${st}')" title="${escHtml(st)} 상품군만 보기">
+         <span class="pl-status-name">${escHtml(st)}</span>
+         <span class="pl-status-count">${keys.length}군 · ${prodCount}</span>
        </button>`;
-    const items = groupKeys.map((k, i) =>
-      `<button class="product-list-item ${selectedGroups.has(k) ? 'active' : ''}" onclick="selectGroup(${i})">
+    const items = keys.map(k => {
+      const i = groupKeys.indexOf(k);
+      return `<button class="product-list-item ${selectedGroups.has(k) ? 'active' : ''}" onclick="selectGroup(${i})">
          <span class="marker"></span><span class="pl-name">${escHtml(k)}</span>
          <span class="pl-count">${groups.get(k).length}</span>
-       </button>`
-    ).join('');
-    container.innerHTML = allBtn + items;
-  }
+       </button>`;
+    }).join('');
+    return head + items;
+  }).join('');
+
+  container.innerHTML = allBtn + sections;
   document.getElementById('productCount').textContent = groupKeys.length;
   const sub = document.getElementById('topbar-subtitle');
   if (sub) sub.textContent = expandedRows.size ? expandedRows.size + '개 펼침' : '';
@@ -1331,7 +1395,8 @@ function buildChannelDetail(p) {
         <div class="chd-row"><span class="k"><i class="d cost"></i>원가 <b>${pct(cr.costRate)}</b></span><span class="v">${fmt(cr.cost)}원</span></div>
         <div class="chd-sub">원단 ${fmt(p.fabric)} + 가공 ${fmt(p.process)} + 포장 ${fmt(p.pack)} + 부자재 ${fmt(p.material || 0)}</div>
         <div class="chd-row"><span class="k"><i class="d exp"></i>경비 <b>${pct(cr.expRate)}</b></span><span class="v">${fmt(cr.exp)}원</span></div>
-        <div class="chd-sub">${ch.fulfillment ? '풀필먼트' : '배송'} ${fmt(cr.logistics)} + 수수료 ${fmt(cr.fee)} + 광고 ${fmt(adPerUnit)}</div>
+        <div class="chd-sub">${ch.fulfillment ? '풀필먼트' : '배송'} ${fmt(cr.logistics)} + 수수료 ${fmt(cr.fee)} + 반품 ${fmt(cr.returnCost)} + 광고 ${fmt(adPerUnit)}</div>
+        <div class="chd-row"><span class="k">END ROAS <em>(반품률 ${Math.round((ch.returnRate || 0) * 100)}%)</em></span><span class="v">${cr.endRoas ? Math.round(cr.endRoas * 100) + '%' : '적자'}</span></div>
         <div class="chd-row mar"><span class="k"><i class="d mar"></i>마진 <b>${pct(cr.profRate)}</b></span><span class="v" style="color:${ms.badge}">${fmt(cr.profit)}원</span></div>
       </div>
     </div>`;
@@ -1444,11 +1509,14 @@ function parseCsvToProducts(text) {
     material:    col('부자재', '부자재비', 'submaterial'),
     ship:        col('배송'),
     fulfillment: col('풀필먼트', '풀필먼트비', '풀필먼트비용', 'fulfillment'),
+    shipSel:     col('배송 선택'),
+    fulSel:      col('풀필먼트 선택'),
     p0:      col('판매자배송가', '쿠팡가', '쿠팡 판매자배송'),
     p1:      col('로켓그로스가', '쿠팡 로켓그로스'),
     p2:      col('스마트스토어가', '스토어가', '스마트스토어'),
     p3:      col('오늘의집가', '오늘의집'),
-    p4:      col('자사몰가', '자사몰')
+    p4:      col('자사몰가', '자사몰'),
+    status:  col('출시상태', '상태', 'status')
   };
   if (idx.name < 0 || idx.fabric < 0) {
     throw new Error("'상품명·원단' 열을 못 찾았어요 — 원가 마스터 탭(시트) 링크가 맞는지 확인하세요. (판매 실적 탭이 아니라 원가 시트여야 합니다)");
@@ -1460,29 +1528,35 @@ function parseCsvToProducts(text) {
     .filter(r => String(cell(r, idx.name)).trim())
     .map(r => ({
       name:        String(cell(r, idx.name)).trim(),
+      status:      String(cell(r, idx.status)).trim() || '판매중',
       fabric:      num(cell(r, idx.fabric)),
       process:     num(cell(r, idx.process)),
       pack:        num(cell(r, idx.pack)),
       material:    num(cell(r, idx.material)),
       ship:        num(cell(r, idx.ship)),
       fulfillment: num(cell(r, idx.fulfillment)),
+      shipSel:     String(cell(r, idx.shipSel)).trim(),
+      fulSel:      String(cell(r, idx.fulSel)).trim(),
       prices: [num(cell(r, idx.p0)), num(cell(r, idx.p1)), num(cell(r, idx.p2)), num(cell(r, idx.p3)), num(cell(r, idx.p4))]
     }));
 }
 
 /* 직접 fetch → 실패 시 CORS 프록시 우회 (file:// 에서도 동작) */
 async function fetchCsvText(url) {
-  try {
-    const res = await fetch(url, { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    return await res.text();
-  } catch (e1) {
-    // file:// 또는 CORS 차단 시 공개 프록시로 재시도
-    const proxy = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
-    const res2  = await fetch(proxy, { cache: 'no-store' });
-    if (!res2.ok) throw new Error('직접·프록시 모두 실패 (' + e1.message + ')');
-    return await res2.text();
+  // 구글 '웹에 게시' CSV 는 간헐적으로 실패하므로 몇 차례 재시도 후 프록시로 우회
+  let lastErr;
+  for (let t = 0; t < 5; t++) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.text();
+    } catch (e) { lastErr = e; await new Promise(r => setTimeout(r, 600 * (t + 1))); }
   }
+  // file:// 또는 CORS 차단 시 공개 프록시로 재시도
+  const proxy = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
+  const res2  = await fetch(proxy, { cache: 'no-store' });
+  if (!res2.ok) throw new Error('직접·프록시 모두 실패 (' + lastErr.message + ')');
+  return await res2.text();
 }
 
 async function syncFromCsv(url, silent) {
@@ -1511,6 +1585,38 @@ function loadFromCsvInput() { syncFromCsv(FIXED_CSV_URL, false); }
 
 /* ─── 광고비 CSV (월별) ─── */
 /* 수동 CSV 파서 — XLSX 는 '2026-12' 같은 월 값을 날짜 일련번호로 바꿔버리므로 직접 파싱 */
+/* ─── 채널 설정(수수료·반품률) · 택배 반품 회수비 · 풀필먼트 반품 대상 금액 — 시트에서 실시간 로드 ─── */
+const PUB_BASE        = FIXED_CSV_URL.split('?')[0];
+const FEE_CSV_URL     = PUB_BASE + '?gid=1749891117&single=true&output=csv';  // 채널 수수료 시트
+const SHIP_CSV_URL    = PUB_BASE + '?gid=123504588&single=true&output=csv';   // 택배 배송비 시트
+const FULFILL_CSV_URL = PUB_BASE + '?gid=999884473&single=true&output=csv';   // 풀필먼트 시트
+let shipReturnMap    = {};   // 배송 구분 → 반품 회수비(VAT-)
+let fulfillReturnMap = {};   // 풀필먼트 항목 → 반품 대상 금액(입출고비+배송비)
+const _pctNum = v => { const n = parseFloat(String(v).replace(/[^0-9.-]/g, '')); return isNaN(n) ? 0 : n; };
+function _csvMap(text, keyName, valName) {
+  const rows = parseCsvRows(text); if (!rows.length) return {};
+  const h = rows[0].map(x => String(x).trim()); const ki = h.indexOf(keyName), vi = h.indexOf(valName);
+  const m = {}; if (ki < 0 || vi < 0) return m;
+  rows.slice(1).forEach(r => { const k = String(r[ki] || '').trim(); if (k) m[k] = _pctNum(r[vi]); });
+  return m;
+}
+async function syncSettingsFromCsv() {
+  try {
+    const rows = parseCsvRows(await fetchCsvText(FEE_CSV_URL));
+    const h = rows[0].map(x => String(x).trim());
+    const iN = h.indexOf('채널'), iF = h.indexOf('합계 수수료'), iR = h.indexOf('반품률');
+    rows.slice(1).forEach(r => {
+      const ch = channels.find(c => c.name === String(r[iN] || '').trim());
+      if (!ch) return;
+      if (iF >= 0 && String(r[iF]).trim() !== '') ch.feeRate = _pctNum(r[iF]);
+      if (iR >= 0) ch.returnRate = _pctNum(r[iR]) / 100;
+    });
+  } catch (e) { console.warn('채널 수수료 시트 로드 실패', e); }
+  try { shipReturnMap    = _csvMap(await fetchCsvText(SHIP_CSV_URL), '구분', '반품 회수비(VAT-)'); } catch (e) { console.warn('택배 배송비 시트 로드 실패', e); }
+  try { fulfillReturnMap = _csvMap(await fetchCsvText(FULFILL_CSV_URL), '항목', '반품 대상 금액'); } catch (e) { console.warn('풀필먼트 시트 로드 실패', e); }
+  renderAll();
+}
+
 function parseCsvRows(text) {
   const rows = []; let row = [], cell = '', q = false;
   for (let i = 0; i < text.length; i++) {
@@ -1757,6 +1863,18 @@ function selectAllGroups() {
   document.getElementById('matrix-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
+/* 출시상태 헤더 클릭 → 해당 상태의 상품군 전체 선택 (다시 누르면 해제) */
+function selectStatus(status) {
+  const groups = getGroups();
+  const target = [...groups.keys()].filter(k => groupStatus(k, groups) === status);
+  const same = selectedGroups.size > 0 && target.length === selectedGroups.size && target.every(k => selectedGroups.has(k));
+  selectedGroups.clear();
+  if (!same) target.forEach(k => selectedGroups.add(k));
+  expandedRows.clear();
+  renderAll();
+  document.getElementById('matrix-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
 /* 범례 클릭 → 막대에 해당 항목만 표시(비교 모드) */
 function setFocus(m) {
   focusMetric = (focusMetric === m) ? '' : m;
@@ -1817,6 +1935,7 @@ if (_adBody) _adBody.addEventListener('input', onAdInput);
 renderAll();
 syncFromCsv(FIXED_CSV_URL, true);   // 고정 시트 자동 동기화 (file:// 은 프록시로 우회)
 syncAdFromCsv();                    // 광고비(월별) 시트 자동 동기화
+syncSettingsFromCsv();              // 채널 수수료·반품률 / 반품 회수비 / 풀필먼트 반품 대상 금액
 </script>
 </body>
 </html>
